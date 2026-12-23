@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Jogos</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#14162b;color:#fff;font-family:sans-serif;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;align-items:center;padding:12px;gap:12px}
+h1{font-size:26px;margin:8px}
+button{border:0;border-radius:14px;background:#2d3163;color:#fff;font-size:20px;padding:14px}
+.menu{width:100%;max-width:360px}
+.top{display:flex;justify-content:space-between;width:100%;max-width:360px}
+.top button{font-size:16px;padding:10px 14px}
+#msg{font-size:20px;min-height:26px;text-align:center}
+.grid{display:grid;gap:8px;width:min(92vw,56vh)}
+.grid button{aspect-ratio:1;padding:0;font-size:min(9vw,44px)}
+.row{display:flex;gap:10px;justify-content:center}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:6px}
+.pad button{height:56px}
+canvas{background:#000;border-radius:10px;touch-action:none}
+</style></head><body><div id="app"></div>
+<script>
+const app=document.getElementById('app');
+let timers=[],raf=0;
+const later=(f,t)=>timers.push(setTimeout(f,t));
+function clear(){timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(raf);app.innerHTML=''}
+function el(tag,text,parent,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;(parent||app).appendChild(e);return e}
+function btn(text,fn,parent,cls){const b=el('button',text,parent,cls);b.onclick=fn;return b}
+function menu(){clear();el('h1','Mini Jogos');
+ [['Jogo da velha',velha],['Jogo da memória',memoria],['Pedra, papel e tesoura',ppt],['Cobrinha',cobra],['Ping-pong (2 jogadores)',pong]]
+ .forEach(([n,f])=>btn(n,f,app,'menu'))}
+function header(title,restart){clear();const t=el('div','',app,'top');btn('← Menu',menu,t);btn('Reiniciar',restart,t);el('h1',title);const m=el('div');m.id='msg';return m}
+
+function velha(){const m=header('Jogo da velha',velha),g=el('div','',app,'grid');g.style.gridTemplateColumns='repeat(3,1fr)';
+ const c=Array(9).fill('');let p='X',over=false;m.textContent='Vez do X';
+ const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ c.forEach((_,i)=>{const b=btn('',()=>{if(over||c[i])return;c[i]=p;b.textContent=p;
+  if(L.some(l=>l.every(j=>c[j]===p))){over=true;m.textContent=p+' venceu!'}
+  else if(c.every(x=>x)){over=true;m.textContent='Deu velha!'}
+  else{p=p==='X'?'O':'X';m.textContent='Vez do '+p}},g)})}
+
+function memoria(){const m=header('Jogo da memória',memoria),g=el('div','',app,'grid');g.style.gridTemplateColumns='repeat(4,1fr)';
+ const s=['🏐','🌴','🌊','🍦','🐶','⭐','🍉','🚲'],d=[...s,...s];
+ for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+ let first=null,lock=false,found=0,tries=0;m.textContent='Ache os pares';
+ d.forEach(v=>{const b=btn('',()=>{if(lock||b.textContent)return;b.textContent=v;
+  if(!first){first=b;return}
+  tries++;m.textContent='Tentativas: '+tries;
+  if(first.textContent===v){first=null;if(++found===8)m.textContent='Você ganhou em '+tries+' tentativas!'}
+  else{lock=true;const a=first;first=null;later(()=>{a.textContent='';b.textContent='';lock=false},800)}},g)})}
+
+function ppt(){const m=header('Pedra, papel e tesoura',ppt),o=['✊','✋','✌️'];
+ const res=el('div','❔  x  ❔');res.style.fontSize='48px';const score=el('div','Você 0 x 0 Celular');score.style.fontSize='20px';
+ let a=0,b=0;m.textContent='Escolha';const r=el('div','',app,'row');
+ o.forEach((s,i)=>{const x=btn(s,()=>{const c=Math.random()*3|0,d=(i-c+3)%3;
+  if(d===1){a++;m.textContent='Você ganhou!'}else if(d===2){b++;m.textContent='O celular ganhou!'}else m.textContent='Empate!';
+  res.textContent=s+'  x  '+o[c];score.textContent=`Você ${a} x ${b} Celular`},r);x.style.fontSize='44px'})}
+
+function cobra(){const m=header('Cobrinha',cobra),N=17,S=Math.floor(Math.min(innerWidth*.9,innerHeight*.45)/N);
+ const cv=el('canvas');cv.width=cv.height=S*N;const x=cv.getContext('2d');
+ let s=[[8,8],[7,8],[6,8]],dir=[1,0],next=dir,food,pts=0;
+ const hit=(a,l)=>l.some(q=>q[0]===a[0]&&q[1]===a[1]);
+ const spawn=()=>{do food=[Math.random()*N|0,Math.random()*N|0];while(hit(food,s))};spawn();
+ const turn=(dx,dy)=>{if(dx!==-dir[0]||dy!==-dir[1])next=[dx,dy]};
+ const pad=el('div','',app,'pad');
+ [null,['▲',0,-1],null,['◀',-1,0],['▼',0,1],['▶',1,0]].forEach(k=>{if(!k){el('span','',pad);return}btn(k[0],()=>{},pad).onpointerdown=()=>turn(k[1],k[2])});
+ let sx,sy;cv.onpointerdown=e=>{sx=e.clientX;sy=e.clientY};
+ cv.onpointerup=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy))};
+ const draw=()=>{x.clearRect(0,0,cv.width,cv.height);x.fillStyle='#f55';x.fillRect(food[0]*S,food[1]*S,S-1,S-1);x.fillStyle='#5e6';s.forEach(q=>x.fillRect(q[0]*S,q[1]*S,S-1,S-1))};
+ function step(){dir=next;const h=[s[0][0]+dir[0],s[0][1]+dir[1]];const eat=h[0]===food[0]&&h[1]===food[1];
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||hit(h,eat?s:s.slice(0,-1))){m.textContent='Fim de jogo! Pontos: '+pts;return}
+  s.unshift(h);if(eat){pts++;spawn()}else s.pop();m.textContent='Pontos: '+pts;draw();later(step,170)}
+ m.textContent='Deslize ou use as setas';draw();later(step,900)}
+
+function pong(){clear();const t=el('div','',app,'top');btn('← Menu',menu,t);btn('Reiniciar',pong,t);
+ const W=Math.min(innerWidth-24,420),H=innerHeight-90,cv=el('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ const pw=W*.28,r=8;let p1=W/2,p2=W/2,a=0,b=0,bx,by,vx,vy,wait,last=0,end=false;
+ const serve=d=>{bx=W/2;by=H/2;vx=(Math.random()-.5)*W*.6;vy=d*H*.45;wait=1};serve(1);
+ const move=e=>{const k=cv.getBoundingClientRect(),px=Math.max(pw/2,Math.min(W-pw/2,e.clientX-k.left));e.clientY-k.top<H/2?p2=px:p1=px};
+ cv.onpointerdown=cv.onpointermove=move;
+ cv.addEventListener('touchstart',e=>{e.preventDefault();[...e.touches].forEach(move)},{passive:false});
+ cv.addEventListener('touchmove',e=>{e.preventDefault();[...e.touches].forEach(move)},{passive:false});
+ function loop(now){const dt=Math.min((now-(last||now))/1000,.03);last=now;
+  if(!end){if(wait>0)wait-=dt;else{bx+=vx*dt;by+=vy*dt;
+   if(bx<r){bx=r;vx=Math.abs(vx)}if(bx>W-r){bx=W-r;vx=-Math.abs(vx)}
+   const hit=(p,d)=>{if(Math.abs(bx-p)<pw/2+r){vy=d*Math.min(Math.abs(vy)*1.06,H*1.1);vx=(bx-p)/(pw/2)*W*.7;return true}return false};
+   if(vy>0&&by>H-30&&by<H-14)hit(p1,-1);
+   if(vy<0&&by<30&&by>14)hit(p2,1);
+   if(by>H){b++;serve(-1)}else if(by<0){a++;serve(1)}
+   if(a>=7||b>=7)end=true}}
+  x.clearRect(0,0,W,H);x.fillStyle='#444';x.fillRect(0,H/2-1,W,2);
+  x.fillStyle='#48f';x.fillRect(p1-pw/2,H-24,pw,10);x.fillStyle='#f55';x.fillRect(p2-pw/2,14,pw,10);
+  x.fillStyle='#fff';x.beginPath();x.arc(bx,by,r,0,7);x.fill();
+  x.font='32px sans-serif';x.textAlign='center';x.fillText(a,W/2,H/2+50);
+  x.save();x.translate(W/2,H/2-50);x.rotate(Math.PI);x.fillText(b,0,0);x.restore();
+  if(end)x.fillText((a>b?'Azul':'Vermelho')+' venceu!',W/2,H/2+110);
+  raf=requestAnimationFrame(loop)}
+ raf=requestAnimationFrame(loop)}
+menu();
+</script></body></html>
